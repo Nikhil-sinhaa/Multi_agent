@@ -1,198 +1,68 @@
----
-title: AI Travel Booking System
-emoji: ✈️
-colorFrom: blue
-colorTo: indigo
-sdk: streamlit
-sdk_version: "1.41.0"
-app_file: frontend.py
-pinned: false
----
+# Travel Saathi
 
-# ✈️ AI Travel Booking System — Multi-Agent
+A trip planner with a Streamlit interface and a terminal client. Prices are estimates. The app does not book or take payments.
 
-A **multi-agent AI travel planner** built with **LangGraph**, **Groq (LLaMA 3.3 70B)**, and **PostgreSQL**. Four specialized agents collaborate in a pipeline to search flights, find hotels, generate a day-by-day itinerary, and deliver a complete travel plan — all from a single natural language query.
+## Run locally
 
----
+Use Python 3.13. From the repository root on Linux or macOS, run
 
-## 🖥️ Demo
-
-| Terminal Mode | Browser UI (Streamlit) |
-|---|---|
-| `python main.py` | `streamlit run frontend.py` |
-| Type your query, get a full plan | Interactive dark-themed web app |
-
----
-
-## 🧠 How It Works — Agent Pipeline
-
-```
-User Query
-    │
-    ▼
-① Flight Agent  ──→  Fetches live flight data (AviationStack API)
-    │
-    ▼
-② Hotel Agent   ──→  Searches hotel & travel info (Tavily Search API)
-    │
-    ▼
-③ Itinerary Agent ──→  Builds day-by-day itinerary (Groq LLaMA 3.3 70B)
-    │
-    ▼
-④ Final Agent   ──→  Compiles full travel response (Groq LLaMA 3.3 70B)
-    │
-    ▼
-  Output (terminal or Streamlit UI)
-```
-
-Each agent is a **LangGraph node** connected in a directed state graph. The shared `TravelState` passes data between agents. Conversation memory is persisted in **PostgreSQL** via `PostgresSaver`, so your session history is remembered across runs.
-
----
-
-## 📁 Project Structure
-
-```
-multiagent project/
-│
-├── main.py               # Core agent graph (LangGraph)
-├── frontend.py           # Streamlit web UI
-│
-├── tools/
-│   ├── flight_tool.py    # AviationStack API integration
-│   └── tavily_tool.py    # Tavily web search integration
-│
-├── travel_plans/         # Auto-saved travel plans (markdown, gitignored)
-├── requirement.txt       # All dependencies
-├── .env                  # API keys & DB URL (gitignored)
-└── .gitignore
-```
-
----
-
-## ⚙️ Setup & Installation
-
-### 1. Clone the repo
 ```bash
-git clone https://github.com/Nikhil-sinhaa/Multi_agent.git
-cd Multi_agent
-```
-
-### 2. Create and activate a virtual environment
-```bash
-python -m venv myvenv
-
-# Windows
-.\myvenv\Scripts\Activate.ps1
-
-# macOS / Linux
+python3.13 -m venv myvenv
 source myvenv/bin/activate
-```
-
-### 3. Install dependencies
-```bash
-pip install -r requirement.txt
-```
-
-### 4. Set up environment variables
-
-Create a `.env` file in the project root:
-```env
-GROQ_API_KEY=your_groq_api_key
-TAVILY_API_KEY=your_tavily_api_key
-AVIATION_STACK_API_KEY=your_aviationstack_api_key
-DATABASE_URL=postgresql://postgres:your_password@localhost:5432/langraph_memory
-```
-
-| Key | Where to get it |
-|---|---|
-| `GROQ_API_KEY` | [console.groq.com](https://console.groq.com) |
-| `TAVILY_API_KEY` | [tavily.com](https://tavily.com) |
-| `AVIATION_STACK_API_KEY` | [aviationstack.com](https://aviationstack.com) |
-| `DATABASE_URL` | Your local PostgreSQL instance |
-
-### 5. Create the PostgreSQL database
-
-Make sure PostgreSQL is running, then:
-```bash
-# Windows (PowerShell)
-$env:PGPASSWORD="your_password"
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -c "CREATE DATABASE langraph_memory;"
-
-# macOS / Linux
-psql -U postgres -c "CREATE DATABASE langraph_memory;"
-```
-
-> The `checkpointer.setup()` call in `main.py` will automatically create the required checkpoint tables on first run.
-
----
-
-## 🚀 Running the App
-
-### Option A — Terminal (CLI)
-```bash
+python -m pip install -r requirements.txt
+cp .env.example .env
 python main.py
-# Enter travel request: Paris trip in 3 days budget 50000
-```
-
-### Option B — Streamlit Web UI
-```bash
 streamlit run frontend.py
 ```
-Then open [http://localhost:8501](http://localhost:8501) in your browser.
 
----
+On Windows, create the environment with `py -3.13 -m venv myvenv`, activate with `.\myvenv\Scripts\Activate.ps1` in PowerShell and use `Copy-Item .env.example .env`. Preserve any existing .env.
 
-## 🛠️ Tech Stack
+Set `GROQ_API_KEY` in .env before starting the app or in your hosting platform’s secrets for deployment. Open [the app](http://localhost:8501) and try “Plan a trip for 6 days from Jharkhand to Paris”. The illustrated samples fill in editable requests. All plans require Groq.
 
-| Layer | Technology |
-|---|---|
-| **Agent Framework** | [LangGraph](https://github.com/langchain-ai/langgraph) |
-| **LLM** | Groq — LLaMA 3.3 70B Versatile |
-| **Flight Data** | AviationStack API |
-| **Hotel / Web Search** | Tavily Search API |
-| **Memory / Checkpointing** | PostgreSQL + `langgraph-checkpoint-postgres` |
-| **Web UI** | Streamlit |
-| **Environment** | Python 3.10, python-dotenv |
+## Configure services
 
----
+Set credentials in .env and restart the app. Leave unused settings blank.
 
-## 💾 Conversation Memory
+| Variable | Purpose |
+| --- | --- |
+| GROQ_API_KEY | Structured extraction and a single Markdown planning call via Llama 3.3 70B |
+| TAVILY_API_KEY | Three searches per plan for hotels, attractions and transport |
+| AVIATION_STACK_API_KEY | Current route status when both airport codes are known |
+| DATABASE_URL | Optional PostgreSQL account history |
 
-This project uses **PostgreSQL** to persist the LangGraph checkpoint state. Each user session is identified by a `thread_id`. This means:
+For example, try “From DEL to BOM for two people, March 4–6 2027, under ₹50,000”. The planner needs a destination and duration or date range. It passes extracted dates, origin, destination, budget and travellers to the planning pipeline. AviationStack uses only the airport pair for current status. Verify future schedules and prices separately. Search failures produce warnings. If Groq fails, the app asks you to retry and leaves history unchanged.
 
-- ✅ Your travel history is **remembered** across multiple runs
-- ✅ You can continue a previous session by reusing the same `thread_id`
-- 🔄 To start fresh, change the `thread_id` in `main.py` (line 121) or in the Streamlit sidebar
+Groq receives your request, the selected prior plan and its retained request history, Tavily receives destination, dates, group size, budget and interests and AviationStack receives route codes. Avoid submitting sensitive information. Guest plans remain in Streamlit session state until the session ends. Download a PDF guide or Markdown copy before leaving. The PDF includes the itinerary, warnings and available research. Rupees appear as INR. The bundled PDF font supports Latin text. For other scripts use the Markdown download.
 
-To reset all memory:
-```sql
--- Connect to the DB and run:
-DELETE FROM checkpoints;
+## Accounts and follow-ups
+
+Use an empty PostgreSQL 16 database and a role allowed to create tables. For example, with local PostgreSQL and a configured role, run `createdb travel_planner` and set `DATABASE_URL=postgresql://username:password@localhost:5432/travel_planner`.
+
+Run `python storage.py` as the operator to create each account. Choose a unique name and password of at least 12 characters. Sign in from the sidebar. The app stores requests and plans in PostgreSQL, displays the ten latest plans for that account, and uses the selected plan for follow-ups such as “Make it cheaper”. Expand **Previous requests for this trip** to see the original request and up to nine most recent follow-ups. Each saved revision retains its own context. Choose **New trip** to start fresh. Signing out clears session state. In the terminal, `python main.py --login` uses the latest saved plan. Ordinary CLI runs are independent.
+
+## Docker
+
+```bash
+docker build -t travel-planner .
+docker run --rm --env-file .env -p 127.0.0.1:8501:8501 travel-planner
 ```
 
----
+Use a database hostname reachable from the container. For account creation use `docker run --rm -it --env-file .env travel-planner python storage.py`.
 
-## 📦 Key Dependencies
+## Checks and operations
 
-```
-langgraph
-langgraph-checkpoint-postgres
-langchain-groq
-langchain-tavily
-psycopg[binary]
-streamlit
-python-dotenv
-requests
+```bash
+python -m pip check
+python -m compileall -q *.py tools
+python -m unittest discover -v
 ```
 
----
+Use a separate disposable database for `TEST_DATABASE_URL` to enable the account isolation test. This test writes sample accounts and trips. Provider tests use mocks. GitHub Actions runs these checks with PostgreSQL and builds the image on pushes and pull requests.
 
-## 🤝 Contributing
+Requests are capped at 2,000 characters. Each process accepts 30 plan requests and 12 sign-in attempts per rolling minute across users. These counters reset on restart. The planner logs warning counts and provider error types. Before public deployment configure HTTPS, shared rate limits across replicas, database retention and provider spending limits.
 
-Pull requests are welcome! For major changes, please open an issue first.
+## Example with live services
 
----
+> Plan a 5-day Paris trip from Delhi for 2 adults, 10–14 March 2027, total budget ₹2,50,000 including flights. We like museums and local food, prefer vegetarian meals, and want a mid-range hotel near the metro.
 
-## 📄 License
-
-MIT License — feel free to use and modify.
+Both arrival and departure count as trip days. Include explicit airport codes for the flight status lookup. Extraction uses temperature 0 and the final Markdown plan uses 0.3. The model is prompted to distinguish sourced prices from estimates. Verify the amounts, totals and links independently.

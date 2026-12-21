@@ -1,687 +1,174 @@
 import os
-import uuid
+from base64 import b64encode
+from pathlib import Path
+
 import streamlit as st
-from datetime import datetime
-from langchain_core.messages import HumanMessage
-from main import app, chat_agent, extract_trip_details, missing_trip_fields, TRIP_FIELDS
 
-st.set_page_config(
-    page_title="AI Travel Booking System",
-    page_icon="✈️",
-    layout="wide"
-)
+import storage
+from destinations import EXAMPLES
+from guide import guide_pdf
+from main import PlanningError, collect, requests_for
 
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+st.set_page_config(page_title="Travel Saathi · Trip planner", page_icon="🧭", layout="wide")
+ASSETS = Path(__file__).parent / "assets"
 
-html, body, .stApp {
-    font-family: 'Inter', sans-serif;
-    background-color: #080d14;
-}
 
-/* ── Hero ── */
-.hero-wrapper {
-    position: relative;
-    border-radius: 20px;
-    overflow: hidden;
-    margin-bottom: 2rem;
-    height: 280px;
-}
-.hero-bg {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    filter: brightness(0.35);
-    position: absolute;
-    top: 0; left: 0;
-}
-.hero-content {
-    position: relative;
-    z-index: 2;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 2rem;
-}
-.hero-badge {
-    background: rgba(58,123,213,0.25);
-    border: 1px solid rgba(58,123,213,0.5);
-    color: #7ab8f5 !important;
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    padding: 0.3rem 0.9rem;
-    border-radius: 20px;
-    margin-bottom: 0.9rem;
-    display: inline-block;
-}
-.hero-title {
-    font-size: 2.6rem;
-    font-weight: 700;
-    color: #ffffff;
-    margin: 0 0 0.6rem;
-    line-height: 1.2;
-}
-.hero-sub {
-    color: #94adc8;
-    font-size: 1rem;
-    max-width: 560px;
-}
+def artwork(name):
+    data = (ASSETS / f"{name}.svg").read_bytes()
+    return "data:image/svg+xml;base64," + b64encode(data).decode()
 
-/* ── Input card ── */
-.input-card {
-    background: #0e1623;
-    border: 1px solid #1e2e44;
-    border-radius: 16px;
-    padding: 1.6rem 1.8rem;
-    margin-bottom: 1.5rem;
-}
-.input-label {
-    color: #7ab8f5;
-    font-size: 0.8rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    margin-bottom: 0.5rem;
-}
 
-/* ── Quick destinations ── */
-.dest-row {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    margin: 0.8rem 0 1.2rem;
-}
-.dest-chip {
-    background: #111b2b;
-    border: 1px solid #1e3050;
-    color: #f7fdf4;
-    padding: 0.35rem 0.85rem;
-    border-radius: 20px;
-    font-size: 0.82rem;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-.dest-chip:hover { background: #1a2e47; border-color: #3a7bd5; color: #fff; }
+css = (ASSETS / "style.css").read_text().replace("VALLEY", artwork("valley"))
+for city, paper in zip(EXAMPLES, ["#fbe3df", "#dfedf6", "#f9e9cf", "#deefe4"]):
+    css += f".st-key-{city} {{--paper:{paper};--art:url({artwork(city.lower())})}}"
+st.html(f"<style>{css}</style>")
 
-/* ── Generate button ── */
-div[data-testid="stButton"] > button {
-    background: linear-gradient(135deg, #1a6bbf 0%, #0d4a8a 50%, #0a3d75 100%) !important;
-    color: #ffffff !important;
-    border: none !important;
-    border-radius: 12px !important;
-    padding: 0.85rem 2.5rem !important;
-    font-size: 1.05rem !important;
-    font-weight: 700 !important;
-    letter-spacing: 0.03em !important;
-    width: 100% !important;
-    box-shadow: 0 0 24px rgba(26,107,191,0.35), 0 4px 15px rgba(0,0,0,0.4) !important;
-    transition: all 0.3s ease !important;
-}
-div[data-testid="stButton"] > button:hover {
-    box-shadow: 0 0 40px rgba(26,107,191,0.6), 0 6px 20px rgba(0,0,0,0.5) !important;
-    transform: translateY(-2px) !important;
-    background: linear-gradient(135deg, #2278d4 0%, #1057a0 50%, #0d4a8a 100%) !important;
-}
-div[data-testid="stButton"] > button:active {
-    transform: translateY(0px) !important;
-}
 
-/* ── Agent status cards ── */
-[data-testid="stStatusWidget"] {
-    background: #0e1a2e !important;
-    border: 1px solid #1e3050 !important;
-    border-radius: 12px !important;
-}
-[data-testid="stStatusWidget"] > div:first-child {
-    background: #0e1a2e !important;
-    border-radius: 12px 12px 0 0 !important;
-}
-[data-testid="stStatusWidget"] details,
-[data-testid="stStatusWidget"] details > div,
-[data-testid="stStatusWidget"] [data-testid="stVerticalBlock"] {
-    background: #0a1520 !important;
-    color: #ffffff !important;
-    padding: 0.25rem 0.5rem !important;
-}
-[data-testid="stStatusWidget"] * { color: #ffffff !important; }
-[data-testid="stStatusWidget"] a { color: #4ea8f0 !important; }
-[data-testid="stStatusWidget"] hr { border-color: #1e3050 !important; }
+def select_trip(index=None, draft=""):
+    st.session_state.selected = index
+    st.session_state.request = draft
 
-/* ── Section headers ── */
-.sec-head {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin: 2rem 0 0.75rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid #1e2e44;
-}
-.sec-head span { font-size: 1.15rem; font-weight: 600; color: #e0edf8; }
 
-/* ── Metric bar ── */
-.metric-row {
-    display: flex;
-    gap: 1rem;
-    margin: 1.5rem 0;
-}
-.metric-box {
-    flex: 1;
-    background: #0e1623;
-    border: 1px solid #1e2e44;
-    border-radius: 12px;
-    padding: 1rem 1.2rem;
-    text-align: center;
-}
-.metric-val { font-size: 1.8rem; font-weight: 700; color: #4ea8f0; }
-.metric-lbl { font-size: 0.78rem; color: #5a7a96; margin-top: 0.2rem; text-transform: uppercase; letter-spacing: 0.08em; }
+def title(trip):
+    duration = "day" if trip.days == 1 else "days"
+    return f"{trip.destination} · {trip.days} {duration}"
 
-/* ── Final plan ── */
-.final-card {
-    background: linear-gradient(160deg, #0c1a2e 0%, #0a1520 100%);
-    border: 1px solid #1e3a5c;
-    border-left: 4px solid #3a7bd5;
-    border-radius: 14px;
-    padding: 1.8rem;
-    line-height: 1.8;
-    color: #cce0f5;
-    font-size: 0.95rem;
-}
 
-/* ── Save bar ── */
-.save-bar {
-    background: #0e1623;
-    border: 1px solid #1e2e44;
-    border-radius: 10px;
-    padding: 0.85rem 1.2rem;
-    color: #5a8ab0;
-    font-size: 0.88rem;
-    margin-top: 0.5rem;
-}
+def overview(trip):
+    parts = [title(trip)]
+    if trip.origin:
+        parts.insert(0, f"From {trip.origin}")
+    if trip.start_date or trip.end_date:
+        parts.append(" – ".join(str(d) for d in (trip.start_date, trip.end_date) if d))
+    if trip.travellers:
+        parts.append(f"{trip.travellers} traveller" + ("s" if trip.travellers != 1 else ""))
+    if trip.budget:
+        parts.append(trip.budget)
+    elif trip.budget_amount is not None:
+        amount = f"{trip.budget_amount:,.2f}".rstrip("0").rstrip(".")
+        parts.append(f"{amount} {trip.budget_currency or ''}".strip())
+    return " · ".join(parts)
 
-/* ── Sidebar ── */
-section[data-testid="stSidebar"] {
-    background: #090e18 !important;
-    border-right: 1px solid #141f30 !important;
-}
-.sidebar-chip {
-    background: #0e1a2b;
-    border: 1px solid #1a2e44;
-    border-radius: 8px;
-    padding: 0.45rem 0.75rem;
-    margin-bottom: 0.4rem;
-    font-size: 0.83rem;
-    color: #7aa8cc;
-}
-.sidebar-title { color: #e0edf8; font-size: 1rem; font-weight: 600; margin: 1rem 0 0.5rem; }
 
-/* Hide branding */
-#MainMenu, footer, header { visibility: hidden; }
-
-/* Textarea */
-.stTextArea textarea {
-    background: #0a1520 !important;
-    border: 1px solid #1e2e44 !important;
-    border-radius: 10px !important;
-    color: #e8f4ff !important;
-    font-size: 0.95rem !important;
-    resize: none !important;
-}
-.stTextArea textarea:focus {
-    border-color: #3a7bd5 !important;
-    box-shadow: 0 0 0 2px rgba(58,123,213,0.2) !important;
-}
-.stTextArea textarea::placeholder { color: #4a6a85 !important; }
-
-/* Text input (sidebar User ID field) */
-input[type="text"], .stTextInput input {
-    background: #0e1a2b !important;
-    border: 1px solid #1a2e44 !important;
-    border-radius: 8px !important;
-    color: #e0edf8 !important;
-}
-input[type="text"]:focus, .stTextInput input:focus {
-    border-color: #3a7bd5 !important;
-    box-shadow: 0 0 0 2px rgba(58,123,213,0.2) !important;
-}
-input[type="text"]::placeholder { color: #3a5570 !important; }
-
-/* All Streamlit labels — dark bg → light text */
-.stTextInput label, .stTextArea label,
-.stSelectbox label, .stNumberInput label {
-    color: #7ab8f5 !important;
-    font-size: 0.82rem !important;
-    font-weight: 600 !important;
-    letter-spacing: 0.08em !important;
-}
-
-/* General markdown / paragraph text */
-.stMarkdown p, .stMarkdown li, .stMarkdown td, .stMarkdown th {
-    color: #cce0f5 !important;
-}
-.stMarkdown h1, .stMarkdown h2, .stMarkdown h3 { color: #e8f4ff !important; }
-.stMarkdown code {
-    background: #0e1a2b !important;
-    color: #7ab8f5 !important;
-    padding: 0.15em 0.4em;
-    border-radius: 4px;
-}
-
-/* Metric labels — was #5a7a96 (too dim on dark bg) */
-.metric-lbl { color: #7aa8cc !important; }
-
-/* Save bar — was #5a8ab0 (slightly dim) */
-.save-bar { color: #8ab8d8 !important; }
-.save-bar code { color: #7ab8f5 !important; background: #0a1520 !important; }
-
-/* Streamlit warning / info / success on dark bg */
-.stAlert { background: #0e1a2b !important; border-radius: 10px !important; }
-.stAlert p, .stAlert div { color: #e0edf8 !important; }
-
-/* Sidebar text & dividers */
-section[data-testid="stSidebar"] p,
-section[data-testid="stSidebar"] span,
-section[data-testid="stSidebar"] label,
-section[data-testid="stSidebar"] .stMarkdown { color: #a0c4e0 !important; }
-section[data-testid="stSidebar"] hr { border-color: #1a2e44 !important; }
-
-/* Download button — light bg → dark text  */
-div[data-testid="stDownloadButton"] > button {
-    background: #1a3a5c !important;
-    color: #e8f4ff !important;
-    border: 1px solid #2a5080 !important;
-    border-radius: 10px !important;
-}
-
-/* ── Chatbot ── */
-.chat-section {
-    margin-top: 2.5rem;
-    border-top: 1px solid #1e2e44;
-    padding-top: 1.5rem;
-}
-.chat-title {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: #e0edf8;
-    margin-bottom: 1rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-.chat-bubble-user {
-    background: linear-gradient(135deg, #1a3a5c, #0d2840);
-    border: 1px solid #2a5080;
-    border-radius: 14px 14px 4px 14px;
-    padding: 0.75rem 1rem;
-    color: #cce0f5;
-    font-size: 0.9rem;
-    margin-bottom: 0.4rem;
-    max-width: 80%;
-    margin-left: auto;
-    text-align: right;
-}
-.chat-bubble-ai {
-    background: linear-gradient(135deg, #0e1623, #0a1520);
-    border: 1px solid #1e3050;
-    border-left: 3px solid #3a7bd5;
-    border-radius: 4px 14px 14px 14px;
-    padding: 0.75rem 1rem;
-    color: #cce0f5;
-    font-size: 0.9rem;
-    margin-bottom: 1rem;
-    max-width: 90%;
-}
-.chat-label {
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: #4a7aa0;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-bottom: 0.25rem;
-}
-</style>
-""", unsafe_allow_html=True)
-
-# ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown("<div class='sidebar-title'>🌍 AI Travel Planner</div>", unsafe_allow_html=True)
-    st.markdown("---")
-
-    # One random ID per browser session, so visitors never share a saved conversation.
-    if "thread_id" not in st.session_state:
-        st.session_state["thread_id"] = uuid.uuid4().hex
-    thread_id = st.session_state["thread_id"]
-    st.caption(f"👤 Session ID: `{thread_id[:8]}`")
-
-    st.markdown("<div class='sidebar-title'>Powered by</div>", unsafe_allow_html=True)
-    for tech in ["🔗 LangGraph", "🧠 Groq · LLaMA 3.3 70B", "🐘 PostgreSQL", "🔍 Tavily Search", "✈️ AviationStack"]:
-        st.markdown(f"<div class='sidebar-chip'>{tech}</div>", unsafe_allow_html=True)
-
-    st.markdown("<div class='sidebar-title'>Agent Pipeline</div>", unsafe_allow_html=True)
-    for step in ["① Trip Details", "② Flight Agent", "③ Train Agent", "④ Hotel Agent", "⑤ Weather Agent", "⑥ Planner Agent"]:
-        st.markdown(f"<div class='sidebar-chip'>{step}</div>", unsafe_allow_html=True)
-
-# ── Hero ──────────────────────────────────────────────────────────────────────
-st.markdown("""
-<div class="hero-wrapper">
-    <img class="hero-bg"
-         src="https://images.unsplash.com/photo-1436491865332-7a61a109cc05?w=1400&q=80"
-         alt="airplane above clouds"/>
-    <div class="hero-content">
-        <div class="hero-badge">✦ Multi-Agent AI System</div>
-        <div class="hero-title">✈️ AI Travel Booking System</div>
-        <div class="hero-sub">Four specialized agents work together — searching flights, hotels, building an itinerary, and delivering your perfect trip plan.</div>
-    </div>
-</div>
-""", unsafe_allow_html=True)
-
-# ── Destination image strip ───────────────────────────────────────────────────
-DESTINATIONS = [
-    ("🇯🇵 Tokyo",     "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=300&q=70"),
-    ("🇫🇷 Paris",     "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=300&q=70"),
-    ("🇹🇭 Bangkok",   "https://images.unsplash.com/photo-1508009603885-50cf7c579365?w=300&q=70"),
-    ("🇮🇹 Rome",      "https://images.unsplash.com/photo-1552832230-c0197dd311b5?w=300&q=70"),
-    ("🇦🇪 Dubai",     "https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=300&q=70"),
-]
-
-cols = st.columns(5)
-for col, (name, img_url) in zip(cols, DESTINATIONS):
-    with col:
-        st.markdown(f"""
-        <div style="border-radius:10px;overflow:hidden;position:relative;height:90px;cursor:pointer;">
-            <img src="{img_url}" style="width:100%;height:100%;object-fit:cover;filter:brightness(0.55);" />
-            <div style="position:absolute;bottom:8px;left:0;right:0;text-align:center;
-                        color:#fff;font-size:0.8rem;font-weight:600;">{name}</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-st.markdown("<br>", unsafe_allow_html=True)
-
-# ── Input ─────────────────────────────────────────────────────────────────────
-st.markdown("<div class='input-label'>🗺️ Describe your trip</div>", unsafe_allow_html=True)
-
-QUICK = ["7-day Japan under ₹2L", "Paris trip for 5 days", "Train trip Mumbai to Delhi", "Dubai weekend trip", "Bali backpacking 10 days"]
-qcols = st.columns(len(QUICK))
-quick_fill = ""
-for qc, label in zip(qcols, QUICK):
-    with qc:
-        if st.button(label, key=f"q_{label}"):
-            quick_fill = label
-
-user_query = st.text_area(
-    "",
-    value=quick_fill,
-    placeholder="e.g. Plan a complete 7-day Japan trip including flights, hotels and sightseeing under ₹2 lakhs",
-    height=100,
-    label_visibility="collapsed",
-)
-
-generate = st.button("🚀  Generate My Travel Plan", use_container_width=True)
-
-# ── Agent pipeline ────────────────────────────────────────────────────────────
-AGENT_META = {
-    "extract_details_agent": ("🧾", "Trip Details"),
-    "flight_agent":    ("✈️", "Flight Agent"),
-    "train_agent":     ("🚂", "Train Agent"),
-    "hotel_agent":     ("🏨", "Hotel Agent"),
-    "weather_agent":   ("🌦️", "Weather Agent"),
-    "plan_agent":      ("🧠", "Planner Agent"),
-}
-
-# Step 1: read the trip details out of the request; ask for anything that is missing.
-if generate:
-    if not user_query.strip():
-        st.warning("Please describe your trip first.")
-    else:
-        with st.spinner("Reading your request..."):
-            details = extract_trip_details(user_query)
-        st.session_state["pending_trip"] = {"query": user_query, "details": details}
-
-run_request = None
-pending = st.session_state.get("pending_trip")
-if pending:
-    missing = missing_trip_fields(pending["details"])
-    if not missing:
-        run_request = st.session_state.pop("pending_trip")
-    else:
-        with st.form("trip_details_form"):
-            st.markdown("**A few details are missing.** Fill in what you know; "
-                        "leave the rest blank if you're flexible.")
-            answers = {k: st.text_input(TRIP_FIELDS[k], key=f"td_{k}") for k in missing}
-            go = st.form_submit_button("Continue")
-        if go:
-            merged = {**pending["details"],
-                      **{k: v.strip() for k, v in answers.items() if v.strip()}}
-            if not merged.get("destination"):
-                st.warning("Please tell me where you want to go.")
-            else:
-                run_request = {"query": pending["query"], "details": merged}
-                st.session_state.pop("pending_trip")
-
-if run_request:
-    user_query = run_request["query"]
-    trip_details = run_request["details"]
-    config = {"configurable": {"thread_id": thread_id}}
-    # The detail extraction call happened before the graph started, so count it here.
-    collected = {"flight_results": "", "hotel_results": "",
-                 "train_results": "",
-                 "itinerary": "", "final_response": "", "llm_calls": 1,
-                 "weather_results": "", "user_query": user_query,
-                 "trip_details": trip_details}
-    agents_run = 0
-
-    st.markdown("---")
-    st.markdown("<div class='sec-head'><span>🤖 Agent Pipeline — Live</span></div>",
-                unsafe_allow_html=True)
-
-    for chunk in app.stream(
-        {
-            "messages": [HumanMessage(content=user_query)],
-            "user_query": user_query,
-            "flight_results": "",
-            "hotel_results": "",
-            "train_results": "",
-            "itinerary": "",
-            "weather_results": "",
-            "trip_details": trip_details,
-            "llm_calls": 0,
-        },
-        config=config,
-        stream_mode="updates",
-    ):
-        for node_name, state_update in chunk.items():
-            icon, label = AGENT_META.get(node_name, ("🔧", node_name))
-
-            agents_run += 1
-            with st.status(f"{icon}  {label}", state="complete", expanded=True):
-                if node_name == "extract_details_agent":
-                    st.markdown("\n".join(f"- **{TRIP_FIELDS[k]}:** {trip_details[k]}"
-                                          for k in TRIP_FIELDS if trip_details.get(k))
-                                or "_No specific details given._")
-
-                elif node_name == "flight_agent":
-                    text = state_update.get("flight_results", "")
-                    collected["flight_results"] = text
-                    st.markdown(text or "_No flight data returned._")
-
-                elif node_name == "train_agent":
-                    text = state_update.get("train_results", "")
-                    collected["train_results"] = text
-                    st.markdown(text or "_No train data returned._")
-
-                elif node_name == "hotel_agent":
-                    text = state_update.get("hotel_results", "")
-                    collected["hotel_results"] = text
-                    st.markdown(text or "_No hotel data returned._")
-
-                elif node_name == "weather_agent":
-                    text = state_update.get("weather_results", "")
-                    collected["weather_results"] = text
-                    st.markdown(text or "_No weather data returned._")
-
-                elif node_name == "plan_agent":
-                    msgs = state_update.get("messages", [])
-                    text = msgs[-1].content if msgs else ""
-                    collected["final_response"] = text
-                    collected["itinerary"] = text
-                    st.markdown("Plan ready -- shown in full below." if text else "_No plan generated._")
-
-                # Each agent reports only its own calls; add them up.
-                collected["llm_calls"] += state_update.get("llm_calls", 0)
-            # Capture sub-results for chatbot context
-            for key in ("flight_results", "hotel_results", "train_results",
-                         "itinerary", "weather_results"):
-                if key in state_update:
-                    collected[key] = state_update[key]
-
-    # Metrics
-    st.markdown(f"""
-    <div class="metric-row">
-        <div class="metric-box"><div class="metric-val">{agents_run}</div><div class="metric-lbl">Agents Run</div></div>
-        <div class="metric-box"><div class="metric-val">{collected['llm_calls']}</div><div class="metric-lbl">LLM Calls</div></div>
-        <div class="metric-box"><div class="metric-val">✅</div><div class="metric-lbl">Status</div></div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    # Final plan card
-    if collected["final_response"]:
-        st.markdown("<div class='sec-head'><span>🧠 Final Travel Plan</span></div>",
-                    unsafe_allow_html=True)
-        st.markdown(f"<div class='final-card'>{collected['final_response']}</div>",
-                    unsafe_allow_html=True)
-
-    # Save
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = f"travel_plan_{timestamp}.md"
-    save_dir = os.path.join(os.path.dirname(__file__), "travel_plans")
-    os.makedirs(save_dir, exist_ok=True)
-
-    file_content = f"""# Travel Plan
-**Query:** {user_query}
-**Generated:** {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
-**User ID:** {thread_id}
-
----
-
-## ✈️ Flight Information
-{collected['flight_results'] or 'N/A'}
-
----
-
-## 🚂 Train Options
-{collected['train_results'] or 'N/A'}
-
----
-
-## 🏨 Hotel Information
-{collected['hotel_results'] or 'N/A'}
-
----
-
-## 🌦️ Weather
-{collected['weather_results'] or 'N/A'}
-
----
-
-## 🧠 Travel Plan
-{collected['final_response'] or 'N/A'}
-
----
-*LLM Calls: {collected['llm_calls']}*
-"""
-    with open(os.path.join(save_dir, filename), "w", encoding="utf-8") as f:
-        f.write(file_content)
-
-    dl_col, info_col = st.columns([1, 3])
-    with dl_col:
-        st.download_button("⬇️ Download Plan", data=file_content,
-                           file_name=filename, mime="text/markdown",
-                           use_container_width=True)
-    with info_col:
-        st.markdown(f"<div class='save-bar'>📁 Auto-saved → <code>travel_plans/{filename}</code></div>",
-                    unsafe_allow_html=True)
-
-    # Persist collected state for chatbot
-    st.session_state["travel_context"] = collected
-    st.session_state.setdefault("chat_history", [])
-
-# -- Chatbot Section -----------------------------------------------------------
-if st.session_state.get("travel_context"):
-    ctx = st.session_state["travel_context"]
-
-    st.markdown("---")
-    st.markdown("<div class='sec-head'><span>&#128172; Ask Me Anything About Your Trip</span></div>",
-                unsafe_allow_html=True)
-
-    # Initialize chat history
-    if "chat_history" not in st.session_state:
-        st.session_state["chat_history"] = []
-
-    # ---- Render conversation history ----
-    for turn in st.session_state["chat_history"]:
-        st.markdown(
-            f"<div class='chat-label'>You</div>"
-            f"<div class='chat-bubble-user'>{turn['q']}</div>",
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            f"<div class='chat-label'>Travel AI</div>"
-            f"<div class='chat-bubble-ai'>{turn['a']}</div>",
-            unsafe_allow_html=True,
-        )
-
-    # ---- Input row ----
-    # Use a form so Enter key also triggers submission
-    with st.form(key="chat_form", clear_on_submit=True):
-        form_col, btn_col = st.columns([5, 1])
-        with form_col:
-            question_input = st.text_input(
-                "question_input",
-                placeholder="e.g. Which hotel is cheapest? What should I pack?",
-                label_visibility="collapsed",
-            )
-        with btn_col:
-            submitted = st.form_submit_button("Send", use_container_width=True)
-
-    # ---- Process submission ----
-    if submitted:
-        question = question_input.strip()
-        if question:
-            with st.spinner("Thinking..."):
-                chat_state = {
-                    "messages":         [HumanMessage(content=question)],
-                    "user_query":       ctx.get("user_query", ""),
-                    "flight_results":   ctx.get("flight_results", ""),
-                    "hotel_results":    ctx.get("hotel_results", ""),
-                    "train_results":    ctx.get("train_results", ""),
-                    "itinerary":        ctx.get("itinerary", ""),
-                    "weather_results":  ctx.get("weather_results", ""),
-                    "trip_details":     ctx.get("trip_details", {}),
-                    "chat_question":    question,
-                    "chat_answer":      "",
-                    "final_response":   ctx.get("final_response", ""),
-                    "llm_calls":        0,
-                }
+    st.html('<div class="brand">Travel Saathi</div>')
+    if "owner" in st.session_state:
+        if st.button("Sign out"):
+            st.session_state.clear()
+            st.rerun()
+    elif os.getenv("DATABASE_URL"):
+        with st.form("login", clear_on_submit=True):
+            name = st.text_input("Username")
+            password = st.text_input("Password", type="password")
+            if st.form_submit_button("Sign in"):
                 try:
-                    result = chat_agent(chat_state)
-                    answer = result.get("chat_answer", "").strip() or "Sorry, I could not generate an answer."
-                except Exception as e:
-                    answer = f"Error from chat agent: {e}"
+                    owner = storage.login(name, password)
+                    if owner is None:
+                        st.error("Invalid credentials.")
+                    else:
+                        history = storage.recent(owner)
+                        st.session_state.clear()
+                        st.session_state.update(owner=owner, history=history)
+                        st.rerun()
+                except ValueError as exc:
+                    st.error(str(exc))
+                except Exception:
+                    st.error("History unavailable. Try again later or plan as a guest.")
+    history = st.session_state.setdefault("history", [])
+    st.button("New trip", icon=":material/add:", on_click=select_trip, width="stretch")
+    st.divider()
+    st.html('<div class="kicker">Recent trips</div>')
+    if not history:
+        st.caption("Your last 10 plans will appear here.")
+    for index, item in enumerate(history):
+        st.button(title(item["trip"]), key=f"history_{index}", on_click=select_trip,
+                  args=(index,), width="stretch", help=item.get("query"))
+    if "owner" not in st.session_state:
+        st.caption("Guest session · Download your plans before leaving.")
 
-            st.session_state["chat_history"].append({"q": question, "a": answer})
-            st.rerun()
-        else:
-            st.warning("Please type a question before clicking Send.")
+selected = st.session_state.get("selected", 0 if history else None)
+previous = history[selected] if selected is not None else None
 
-    # Clear chat button
-    if st.session_state["chat_history"]:
-        if st.button("Clear Chat", key="clear_chat_btn"):
-            st.session_state["chat_history"] = []
-            st.rerun()
-
+
+def display(result):
+    summary = overview(result["trip"])
+    with st.container(key="result"):
+        st.subheader("Your itinerary", anchor=False)
+        st.text(summary)
+        for warning in result["warnings"]:
+            st.warning(warning)
+        st.markdown(result["final_response"])
+        sources = []
+        for field, label in (("flight_results", "Flight status"), ("hotel_results", "Hotels"),
+                             ("places_results", "Places"), ("transport_results", "Transport")):
+            if result.get(field) and result[field] != "Unavailable":
+                with st.expander(label):
+                    st.text(result[field])
+                sources.append(f"## {label}\n\n{result[field]}")
+        if sources:
+            st.caption("Check prices before booking. Flight status reflects current records only.")
+        document = "\n\n".join([summary, *result["warnings"], result["final_response"], *sources])
+        with st.container(horizontal=True):
+            try:
+                guide = guide_pdf(summary, "\n\n".join([*result["warnings"], result["final_response"], *sources]))
+            except Exception:
+                st.warning("PDF export failed. You can still download the Markdown guide.")
+            else:
+                st.download_button("Download PDF", guide, file_name="travel_guide.pdf",
+                                   mime="application/pdf", icon=":material/picture_as_pdf:", on_click="ignore")
+            st.download_button("Download Markdown", document, file_name="travel_plan.md",
+                               icon=":material/download:", on_click="ignore")
+
+
+def submit():
+    query = st.session_state.request.strip()
+    if not query:
+        st.session_state.problem = "Please describe your trip first."
+        return
+    try:
+        with st.spinner("Planning your trip…"):
+            result = collect(query, previous, st.session_state.get("owner"))
+    except PlanningError as exc:
+        st.session_state.problem = str(exc)
+        return
+    st.session_state.history = [result, *history[:9]]
+    select_trip(0)
+
+
+if not previous:
+    st.html("""
+    <div class="hero">
+      <small>Travel Saathi</small>
+      <h1>Where to next?</h1>
+      <div>Turn your travel ideas into a day-by-day itinerary that fits your budget.</div>
+    </div>""")
+
+with st.container(key="composer"):
+    if previous:
+        st.html('<div class="kicker">Revise this trip</div>')
+        st.caption(title(previous["trip"]))
+        with st.expander("Previous requests for this trip"):
+            for request in requests_for(previous):
+                st.text(request)
+    else:
+        st.html('<div class="kicker">Describe your trip</div>')
+    hint = "Try changing the dates, budget or activities." if previous else (
+        "Include your destination, dates or duration, budget and interests.")
+    example = "Plan 5 days in Tokyo from Delhi for two under ₹1,50,000. We love street food."
+    st.caption(hint)
+    st.text_area("Describe your trip", key="request", max_chars=2000, height=100,
+                 placeholder="Make it cheaper" if previous else example, label_visibility="collapsed")
+    st.button("Update plan" if previous else "Plan my trip", type="primary",
+              key="generate", icon=":material/arrow_forward:", icon_position="right",
+              width="stretch", on_click=submit)
+    if problem := st.session_state.pop("problem", None):
+        st.error(problem)
+
+if previous:
+    display(previous)
+else:
+    with st.container(key="examples"):
+        st.subheader("Try a sample trip", anchor=False)
+        for col, (city, (days, budget)) in zip(st.columns(len(EXAMPLES)), EXAMPLES.items()):
+            col.button(f"{city}  \n**{days} days**", key=city, width="stretch",
+                       on_click=select_trip, args=(None, f"{city}, {days} days, {budget}"))

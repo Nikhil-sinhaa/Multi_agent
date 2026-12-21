@@ -1,0 +1,43 @@
+[data-testid="stMainBlockContainer"] {max-width:1180px;padding:3.2rem 4% 4rem}
+[data-testid="stHeader"] {background:transparent;height:2.75rem}
+[data-testid="stSidebar"] {border-right:1px solid #dae4dc}
+[data-testid="stSidebarUserContent"] {padding-top:2rem}
+.brand {display:flex;align-items:center;gap:10px;font-size:24px;font-weight:750;letter-spacing:-1px}
+.brand svg {width:36px}
+.hero {background:#f9efd7 url(VALLEY) center/100% 100%;padding:clamp(32px,3.6vw,52px) 4%;border-radius:22px}
+.hero h1 {font:normal clamp(38px,4.2vw,62px)/1.1 Georgia,serif;letter-spacing:-.05em;padding:12px 0;color:#123e36}
+.hero small,.kicker {color:#256858;letter-spacing:.15em;font-weight:700;font-size:12px;text-transform:uppercase}
+.hero div {font-size:17px;max-width:44%;line-height:1.5}
+.st-key-composer,.st-key-result {background:white;border:1px solid #dfe6df;border-radius:18px;padding:24px;box-shadow:0 6px 18px #18352906}
+.stTextArea [data-baseweb="textarea"] {background:#fafbf8;border-color:#bdcdc5}
+.stTextArea textarea {font-size:16px}
+.stButton button {min-height:44px;font-weight:600}
+.st-key-generate button {min-height:50px}
+.st-key-examples [data-testid="stHorizontalBlock"] {display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.st-key-examples [data-testid="stColumn"] {width:100%;min-width:0}
+.st-key-examples button {position:relative;overflow:hidden;min-height:112px;border:1px solid transparent;justify-content:flex-start;text-align:left;padding:16px;border-radius:15px;color:#173932;background:var(--paper) var(--art) right bottom/auto 94% no-repeat;transition:transform .15s}
+.st-key-examples button:hover {transform:translateY(-3px);border-color:#447363}
+.st-key-examples button p {font-size:21px;font-weight:700;white-space:pre-line;line-height:1.35}
+.st-key-examples button p strong {display:block;font-weight:400;font-size:14px}
+.st-key-examples button p br {display:none}
+.st-key-result h2,.st-key-examples h2 {font:normal 30px Georgia,serif;padding:6px 0}
+.st-key-result [data-testid="stMarkdownContainer"] p {line-height:1.7}
+@media(max-width:1050px){
+.st-key-examples [data-testid="stHorizontalBlock"] {grid-template-columns:repeat(2,1fr)}
+.hero div {font-size:15px}
+}
+@media(max-width:650px){
+[data-testid="stMainBlockContainer"] {padding:3rem 16px}
+.hero {padding:22px 16px;background-size:100% 100%,160% 100%;background-position:center,85% center;background-image:linear-gradient(90deg,#f9efd7 4%,#f9efd7ed 38%,transparent 86%),url(VALLEY)}
+.hero h1 {font-size:34px;max-width:64%}
+.hero div {max-width:62%;font-size:14px}
+.st-key-composer,.st-key-result {padding:16px}
+.st-key-examples button {min-height:96px;padding:10px;background-size:auto 80%}
+.st-key-examples button p {font-size:18px}
+.st-key-examples [data-testid="stHorizontalBlock"] {gap:10px}
+}
+.hero h1 {margin:0}
+.st-key-examples button [data-testid="stMarkdownContainer"] {text-align:left}
+.st-key-examples button p {text-align:left}
+.st-key-examples h2,.st-key-result h2 {margin:0}
+.brand:before {content:"";width:34px;height:34px;border-radius:50%;background:#126454 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23fff9da' d='M31 8 24 24 16 16Z'/%3E%3Cpath fill='%23ffb673' d='M9 32 16 16 24 24Z'/%3E%3C/svg%3E")}

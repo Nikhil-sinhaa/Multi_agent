@@ -1,15 +1,13 @@
-from tavily import TavilyClient
 import os
-from dotenv import load_dotenv
 
-load_dotenv()
-API_KEY = os.getenv("TAVILY_API_KEY")
-client = TavilyClient(api_key=API_KEY)
+from tavily import TavilyClient
+
 
 def tavily_search(query):
+    client = TavilyClient(api_key=os.environ["TAVILY_API_KEY"])
     response = client.search(
         query=query,
-        max_results = 5
+        max_results=5, timeout=10
     )
     results = []
 

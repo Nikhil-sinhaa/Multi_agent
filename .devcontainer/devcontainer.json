@@ -1,0 +1,15 @@
+{
+  "name": "travelsaathi",
+  "customizations": {
+    "codespaces": {
+      "repositories": {
+        "Nikhil-sinhaa/Multi_agent": {
+          "permissions": {
+            "contents": "write",
+            "workflows": "write"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 260" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#a6d9d6"/><stop offset=".7" stop-color="#fce8bb"/></linearGradient>
+  <linearGradient id="mist"><stop stop-color="#f9efd7"/><stop offset=".33" stop-color="#f9efd7" stop-opacity=".97"/><stop offset=".63" stop-color="#f9efd7" stop-opacity="0"/></linearGradient>
+  <path id="tree" d="M0 0l-7 21h3l-7 17h5l-9 20h30L6 38h5L4 21h3Z"/>
+  <g id="pines"><use href="#tree" y="10"/><use href="#tree" x="16"/><use href="#tree" x="33" y="17"/><use href="#tree" x="46" y="7"/></g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h1100v260H0z"/>
+ <circle cx="784" cy="90" r="56" fill="#ffa354"/>
+ <path fill="#fff5dc" d="M558 66q12-12 28-10 23-27 51-2 20-3 37 12ZM873 38q12-9 23-8 16-18 32 0 10-1 25 8Z"/>
+ <path fill="#8bbbb0" d="M0 160L502 82l65 34 78-35 94 57 68-33 68 30 84-51 141 25v151H0Z"/>
+ <path fill="#508e8d" d="M320 185L591 71l72 58 56 28 68-21 53-31 50-24 32-26 32 27 48 14 98 56v108H320Z"/>
+ <path fill="#fcf3d6" d="M520 101l71-30 52 42-44-20-2 10-20-10-31 12 13-13Zm320 4 50-24 32-26 32 27 48 14-50-4-23-15-8 14-9-13-26 19 2-8Z"/>
+ <path fill="#2e7473" d="M390 117q125-45 232 18l110 43 127-44 74-12 167-66v204H390Z"/>
+ <path fill="#77c2b2" d="M0 175h1100v85H0Z"/>
+ <path fill="#ffe3a8" d="M751 177h70l-20 4h-44Zm12 10h53l-42 4zm-25 8h65l-14 3h-41zm17 10h30l-6 2h-25Z"/>
+ <path fill="#246559" d="M1100 101Q960 143 928 164t-117 27h289ZM0 111l540 12 176 65H0Z"/>
+ <path fill="#164c45" d="M0 150q580 9 675 60l150 50H0Zm1100-4-108 38-45 34-128 42h281Z"/>
+ <g fill="#164c45"><use href="#pines" x="973" y="149"/><use href="#pines" x="1013" y="126"/><use href="#pines" x="1060" y="103"/><use href="#pines" x="564" y="152"/></g>
+ <g fill="#0c3837"><path d="M831 260l269-69v69Z"/><use href="#pines" transform="translate(1025 87) scale(2.4)"/><use href="#pines" transform="translate(940 155) scale(1.6)"/><use href="#pines" x="896" y="198"/><use href="#pines" transform="translate(490 139) scale(2.4)"/></g>
+ <path fill="url(#mist)" d="M0 0h1100v260H0z"/>
+ <path stroke="#254e49" fill="none" stroke-width="2.4" d="M679 49q8 0 12 6 2-8 9-10m-43-9q6 0 9 4 2-5 7-7m34 41q5-1 8 3 3-5 7-5"/>
+</svg>
