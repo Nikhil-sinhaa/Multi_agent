@@ -1,6 +1,8 @@
 import re
 from datetime import date
 
+from groq import BadRequestError
+from langchain_core.exceptions import OutputParserException
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
@@ -77,10 +79,17 @@ class Trip(Details):
 
 
 def extract(model, query):
-    details = model.with_structured_output(Details, method="json_mode").invoke([
+    messages = [
         ("system", EXTRACT_PROMPT.format(today=date.today())),
         ("human", query),
-    ])
+    ]
+    try:
+        details = model.with_structured_output(Details, method="json_mode").invoke(messages)
+    except (OutputParserException, BadRequestError):
+        # Some deployed models only accept ordinary chat completions.
+        reply = model.invoke(messages)
+        text = reply.content.strip()
+        details = Details.model_validate_json(text[text.index("{"):text.rindex("}") + 1])
     if not details:
         return None
     trip = Trip(**details.model_dump())

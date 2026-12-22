@@ -107,7 +107,7 @@ def provider_error(exc, default):
         413: "The request exceeds Groq’s size limit. Try a shorter request.",
     }.get(status, default)
     log.warning("Groq failure (%s, status=%s)", type(exc).__name__, status)
-    return PlanningError(message)
+    return PlanningError(f"{message} ({type(exc).__name__}{f' {status}' if status else ''})")
 
 
 def final_agent(state: TravelState):

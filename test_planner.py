@@ -171,3 +171,12 @@ class DeploymentTests(unittest.TestCase):
         message = str(main.provider_error(error, "fallback"))
         self.assertIn("API key", message)
         self.assertNotIn("sensitive", message)
+
+    @patch("main.ChatGroq")
+    def test_chat_json_retry(self, groq):
+        from langchain_core.exceptions import OutputParserException
+        model = groq.return_value
+        model.with_structured_output.return_value.invoke.side_effect = OutputParserException("invalid")
+        model.invoke.return_value = AIMessage(content='{"origin":"Jharkhand","destination":"Paris","days":6}')
+        trip = main.extract(model, "plan a trip for 6 day from jharkhand to paris")
+        self.assertEqual((trip.origin, trip.destination, trip.days), ("Jharkhand", "Paris", 6))

@@ -153,7 +153,7 @@ with st.container(key="composer"):
     else:
         st.html('<div class="kicker">Describe your trip</div>')
     hint = "Try changing the dates, budget or activities." if previous else (
-        "Include your destination, dates or duration, budget and interests.")
+        "Start with where you’re going and how long you’ll stay. Add your budget and interests if you like.")
     example = "Plan 5 days in Tokyo from Delhi for two under ₹1,50,000. We love street food."
     st.caption(hint)
     st.text_area("Describe your trip", key="request", max_chars=2000, height=100,
