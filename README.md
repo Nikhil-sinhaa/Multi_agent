@@ -25,7 +25,8 @@ Set credentials in .env and restart the app. Leave unused settings blank.
 
 | Variable | Purpose |
 | --- | --- |
-| GROQ_API_KEY | Structured extraction and a single Markdown planning call via Llama 3.3 70B |
+| GROQ_API_KEY | Structured extraction and a single Markdown planning call via Groq |
+| GROQ_MODEL | Optional model override, defaults to openai/gpt-oss-120b |
 | TAVILY_API_KEY | Three searches per plan for hotels, attractions and transport |
 | AVIATION_STACK_API_KEY | Current route status when both airport codes are known |
 | DATABASE_URL | Optional PostgreSQL account history |

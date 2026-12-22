@@ -92,8 +92,22 @@ Use one currency, account for all travellers and nights, and verify the arithmet
 
 
 def chat_model(temperature):
-    return ChatGroq(model="llama-3.3-70b-versatile", temperature=temperature,
+    return ChatGroq(model=os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b",
+                    temperature=temperature, max_tokens=1200 if temperature == 0 else 3500,
                     timeout=30, max_retries=1)
+
+
+def provider_error(exc, default):
+    status = getattr(exc, "status_code", None)
+    message = {
+        401: "Groq rejected the server API key. Check the deployment secrets.",
+        403: "Groq denied access. Check the deployment account and model permissions.",
+        404: "The configured Groq model is unavailable. Check GROQ_MODEL.",
+        429: "Groq usage limit reached. Please try again later.",
+        413: "The request exceeds Groq’s size limit. Try a shorter request.",
+    }.get(status, default)
+    log.warning("Groq failure (%s, status=%s)", type(exc).__name__, status)
+    return PlanningError(message)
 
 
 def final_agent(state: TravelState):
@@ -112,7 +126,7 @@ TRANSPORT DATA: {state['transport_results']}"""
             if response.content:
                 return {"final_response": response.content}
     except Exception as exc:
-        log.warning("Groq planning failure (%s)", type(exc).__name__)
+        raise provider_error(exc, "The AI planner could not generate your itinerary. Please try again.") from exc
     raise PlanningError("The AI planner could not generate your itinerary. Please try again.")
 
 
@@ -145,8 +159,7 @@ def plan_trip(query, previous=None):
     try:
         trip = extract(chat_model(0), query)
     except Exception as exc:
-        log.warning("Extraction failed (%s)", type(exc).__name__)
-        raise PlanningError("The AI planner could not read your request. Please try again.") from exc
+        raise provider_error(exc, "The AI planner could not read your request. Please try again.") from exc
     if not trip:
         raise PlanningError("Please include your destination and trip duration.")
     if not trip.destination or not trip.days:

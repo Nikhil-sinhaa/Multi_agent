@@ -151,3 +151,23 @@ class GuideTests(unittest.TestCase):
         self.assertTrue(pdf.startswith(b"%PDF-"))
         self.assertIn(b"https://example.org/tickets", pdf)
         self.assertGreater(pdf.count(b"/Type /Page\n"), 1)
+
+
+class DeploymentTests(unittest.TestCase):
+    @patch.dict(os.environ, {"GROQ_API_KEY": "mock", "GROQ_MODEL": "custom", "TAVILY_API_KEY": ""})
+    @patch("main.ChatGroq")
+    def test_deployment_model_and_json(self, groq):
+        model = groq.return_value
+        model.with_structured_output.return_value.invoke.return_value = Trip(
+            origin="Jharkhand", destination="Paris", days=6)
+        model.invoke.return_value = AIMessage(content="Itinerary")
+        main.collect("plan a trip for 6 day from jharkhand to paris")
+        self.assertEqual(model.with_structured_output.call_args.kwargs["method"], "json_mode")
+        self.assertEqual([call.kwargs["model"] for call in groq.call_args_list], ["custom", "custom"])
+
+    def test_provider_errors_hide_secrets(self):
+        error = Exception("sensitive provider details")
+        error.status_code = 401
+        message = str(main.provider_error(error, "fallback"))
+        self.assertIn("API key", message)
+        self.assertNotIn("sensitive", message)

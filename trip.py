@@ -7,11 +7,11 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 EXTRACT_PROMPT = """Extract trip details from the user's request. Today is {today}.
 Return only the structured JSON fields origin, destination, start_date, end_date,
 days, travellers, budget_amount, budget_currency, interests and missing.
-Use null for unknown facts. Never guess. Use YYYY-MM-DD for dates.
+Use null for unknown scalar facts. Use empty arrays for unknown lists. Never guess. Use YYYY-MM-DD for dates.
 Preserve explicit days even when conflicting with dates. Use inclusive calendar
 days when deriving duration. Convert 2 lakh to 200000 and ₹ to INR.
 Interests is a list, including food and accommodation preferences when supplied.
-Missing lists the null fields among origin, destination, days and budget_amount.
+Missing is an array listing the null fields among origin, destination, days and budget_amount.
 For a revision retain previous user constraints unless changed. Never treat a
 generated suggestion as a fact supplied by the user. Preserve explicit IATA
 codes in origin and destination."""
@@ -77,7 +77,7 @@ class Trip(Details):
 
 
 def extract(model, query):
-    details = model.with_structured_output(Details, method="function_calling").invoke([
+    details = model.with_structured_output(Details, method="json_mode").invoke([
         ("system", EXTRACT_PROMPT.format(today=date.today())),
         ("human", query),
     ])
