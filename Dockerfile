@@ -3,7 +3,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --timeout 90 --no-cache-dir -r requirements.txt && useradd --create-home planner
 COPY main.py frontend.py trip.py limits.py storage.py ./
-COPY guide.py destinations.py ./
+COPY itinerary.py guide.py destinations.py ./
 COPY assets/ assets/
 COPY .streamlit/config.toml .streamlit/
 COPY tools/ tools/

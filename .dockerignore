@@ -12,3 +12,4 @@ tools/__pycache__
 !assets/
 !.streamlit/config.toml
 !guide.py
+!itinerary.py

@@ -180,3 +180,79 @@ class DeploymentTests(unittest.TestCase):
         model.invoke.return_value = AIMessage(content='{"origin":"Jharkhand","destination":"Paris","days":6}')
         trip = main.extract(model, "plan a trip for 6 day from jharkhand to paris")
         self.assertEqual((trip.origin, trip.destination, trip.days), ("Jharkhand", "Paris", 6))
+
+
+class PresentationTests(unittest.TestCase):
+    def test_saved_day_table_and_links(self):
+        from itinerary import sections
+        guide = sections("""## Flights
+From Delhi
+
+## Day‑by‑day plan
+| Day | Morning | Afternoon | Evening |
+| --- | --- | --- | --- |
+| **1 – Arrival** | Café<br>walk | Visit the river | <https://example.com/very-long-link> |
+
+## Budget table
+| Item | Amount |
+| --- | --- |
+| Hotel | ₹5,000 |
+""")
+        self.assertEqual(list(guide), ["Itinerary", "Travel & stay", "Budget"])
+        self.assertIn("### Day 1 – Arrival", guide["Itinerary"])
+        self.assertIn("Café · walk", guide["Itinerary"])
+        self.assertIn("[View source](https://example.com/very-long-link)", guide["Itinerary"])
+        self.assertIn("| Hotel | ₹5,000 |", guide["Budget"])
+
+    def test_source_index(self):
+        from itinerary import references
+        hit = "   1. **City guide**\nhttps://example.com/city\n\n## Raw search result"
+        sources = references({"hotel_results": hit, "places_results": hit})
+        self.assertEqual(sources.count("https://example.com/city"), 1)
+        self.assertNotIn("Raw search", sources)
+
+    def test_new_format(self):
+        from itinerary import DAY, sections
+        guide = sections("""Keep arrival day light.
+
+## Itinerary
+### Day 1 — Arrival
+**Morning** Walk
+
+### Day 2 — Museums
+**Afternoon** Visit a gallery
+
+## Travel & stay
+[Hotel](https://example.org/hotel)
+
+## Budget
+Estimate
+
+## Tips
+Pack light""")
+        self.assertEqual(list(guide), ["Itinerary", "Travel & stay", "Budget", "Tips"])
+        self.assertEqual(DAY.findall(guide["Itinerary"]), [("1", "Arrival"), ("2", "Museums")])
+        self.assertTrue(guide["Itinerary"].startswith("Keep arrival"))
+        self.assertEqual(guide["Travel & stay"], "[Hotel](https://example.org/hotel)")
+
+    def test_rome_sources_exclude_snippets(self):
+        from itinerary import references
+        raw = """
+       4. **Best Places to Stay in Rome on a Budget**
+https://www.bigworldsmallpockets.com/places-to-stay-rome
+
+# Where to Stay in Rome?
+| Area | Best For | Budget Range Per Night |
+| Centro Storico | First timers | 120 – 250€ |
+
+       5. **Top 8 Budget Friendly Rome Hotels**
+https://www.youtube.com/watch?v=example
+
+## Transcript
+for a touch of elegance"""
+        sources = references({"hotel_results": raw})
+        self.assertIn("[Best Places to Stay in Rome on a Budget](https://", sources)
+        self.assertIn("[Top 8 Budget Friendly Rome Hotels](https://", sources)
+        self.assertNotIn("Transcript", sources)
+        self.assertNotIn("Centro Storico", sources)
+        self.assertNotIn("**", sources)

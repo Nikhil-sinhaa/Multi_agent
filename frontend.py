@@ -1,4 +1,6 @@
 import os
+import re
+from html import escape
 from base64 import b64encode
 from pathlib import Path
 
@@ -7,6 +9,7 @@ import streamlit as st
 import storage
 from destinations import EXAMPLES
 from guide import guide_pdf
+from itinerary import DAY, references, sections
 from main import PlanningError, collect, requests_for
 
 st.set_page_config(page_title="Travel Saathi · Trip planner", page_icon="🧭", layout="wide")
@@ -29,15 +32,19 @@ def select_trip(index=None, draft=""):
     st.session_state.request = draft
 
 
+def place(name):
+    return name.title() if name.islower() else name
+
+
 def title(trip):
     duration = "day" if trip.days == 1 else "days"
-    return f"{trip.destination} · {trip.days} {duration}"
+    return f"{place(trip.destination)} · {trip.days} {duration}"
 
 
-def overview(trip):
-    parts = [title(trip)]
+def overview(trip, include_destination=True):
+    parts = [title(trip) if include_destination else f"{trip.days} {'day' if trip.days == 1 else 'days'}"]
     if trip.origin:
-        parts.insert(0, f"From {trip.origin}")
+        parts.insert(0, f"From {place(trip.origin)}")
     if trip.start_date or trip.end_date:
         parts.append(" – ".join(str(d) for d in (trip.start_date, trip.end_date) if d))
     if trip.travellers:
@@ -90,34 +97,70 @@ selected = st.session_state.get("selected", 0 if history else None)
 previous = history[selected] if selected is not None else None
 
 
+def day_plan(text):
+    days = list(DAY.finditer(text))
+    if not days:
+        st.markdown(text)
+        return
+    intro = text[:days[0].start()].strip()
+    if intro:
+        if intro.startswith(("**Trip summary", "## Trip summary")):
+            with st.expander("Trip details and assumptions"):
+                st.markdown(intro)
+        else:
+            st.markdown(intro)
+    for i, match in enumerate(days):
+        end = days[i + 1].start() if i + 1 < len(days) else len(text)
+        name = escape(match[2].strip("* "))
+        with st.container(key=f"stop_{i}"):
+            st.html(f'<div class="day-title"><span>Day {match[1]}</span>{name}</div>')
+            body = text[match.end():end].strip()
+            body = re.sub(r"(?im)^[-*]?\s*\*\*(morning|afternoon|evening|estimated spend):?\*\*[: ]*",
+                          r"\n\n**\1** ", body)
+            st.markdown(body.strip())
+
+
 def display(result):
-    summary = overview(result["trip"])
+    trip = result["trip"]
+    summary = overview(trip)
+    groups = sections(result["final_response"])
+    sources = references(result)
+    if sources:
+        groups["Sources"] = sources
+    content = "\n\n".join([*result["warnings"], *(f"## {name}\n\n{text}" for name, text in groups.items())])
     with st.container(key="result"):
-        st.subheader("Your itinerary", anchor=False)
-        st.text(summary)
-        for warning in result["warnings"]:
-            st.warning(warning)
-        st.markdown(result["final_response"])
-        sources = []
-        for field, label in (("flight_results", "Flight status"), ("hotel_results", "Hotels"),
-                             ("places_results", "Places"), ("transport_results", "Transport")):
-            if result.get(field) and result[field] != "Unavailable":
-                with st.expander(label):
-                    st.text(result[field])
-                sources.append(f"## {label}\n\n{result[field]}")
-        if sources:
-            st.caption("Check prices before booking. Flight status reflects current records only.")
-        document = "\n\n".join([summary, *result["warnings"], result["final_response"], *sources])
-        with st.container(horizontal=True):
+        st.html(f"""<div class="hero trip-cover"><small>Your itinerary</small>
+        <h1>{escape(place(trip.destination))}</h1>
+        <div>{escape(overview(trip, include_destination=False))}</div></div>""")
+        with st.container(horizontal=True, key="actions"):
             try:
-                guide = guide_pdf(summary, "\n\n".join([*result["warnings"], result["final_response"], *sources]))
+                guide = guide_pdf(summary, content)
             except Exception:
                 st.warning("PDF export failed. You can still download the Markdown guide.")
             else:
                 st.download_button("Download PDF", guide, file_name="travel_guide.pdf",
-                                   mime="application/pdf", icon=":material/picture_as_pdf:", on_click="ignore")
-            st.download_button("Download Markdown", document, file_name="travel_plan.md",
-                               icon=":material/download:", on_click="ignore")
+                                   type="primary", mime="application/pdf", icon=":material/download:", on_click="ignore")
+            with st.popover("Revise trip", icon=":material/edit:"):
+                composer()
+                with st.expander("Previous requests"):
+                    for request in requests_for(result):
+                        st.text(request)
+        if problem := st.session_state.pop("problem", None):
+            st.error(problem)
+        for warning in result["warnings"]:
+            st.warning(warning)
+        for tab, (name, text) in zip(st.tabs(list(groups)), groups.items()):
+            with tab:
+                if name == "Itinerary":
+                    day_plan(text)
+                elif name == "Sources":
+                    with st.container(key="sources"):
+                        st.markdown(text)
+                else:
+                    st.markdown(text)
+        st.download_button("Download Markdown", summary + "\n\n" + content, file_name="travel_plan.md",
+                           icon=":material/markdown:", on_click="ignore")
+        st.caption("Check prices and availability before booking. Flight status reflects current records only.")
 
 
 def submit():
@@ -143,15 +186,9 @@ if not previous:
       <div>Turn your travel ideas into a day-by-day itinerary that fits your budget.</div>
     </div>""")
 
-with st.container(key="composer"):
-    if previous:
-        st.html('<div class="kicker">Revise this trip</div>')
-        st.caption(title(previous["trip"]))
-        with st.expander("Previous requests for this trip"):
-            for request in requests_for(previous):
-                st.text(request)
-    else:
-        st.html('<div class="kicker">Describe your trip</div>')
+def composer():
+    st.html('<div class="kicker">Revise this trip</div>' if previous else
+            '<div class="kicker">Describe your trip</div>')
     hint = "Try changing the dates, budget or activities." if previous else (
         "Start with where you’re going and how long you’ll stay. Add your budget and interests if you like.")
     example = "Plan 5 days in Tokyo from Delhi for two under ₹1,50,000. We love street food."
@@ -161,12 +198,15 @@ with st.container(key="composer"):
     st.button("Update plan" if previous else "Plan my trip", type="primary",
               key="generate", icon=":material/arrow_forward:", icon_position="right",
               width="stretch", on_click=submit)
-    if problem := st.session_state.pop("problem", None):
-        st.error(problem)
+
 
 if previous:
     display(previous)
 else:
+    with st.container(key="composer"):
+        composer()
+        if problem := st.session_state.pop("problem", None):
+            st.error(problem)
     with st.container(key="examples"):
         st.subheader("Try a sample trip", anchor=False)
         for col, (city, (days, budget)) in zip(st.columns(len(EXAMPLES)), EXAMPLES.items()):

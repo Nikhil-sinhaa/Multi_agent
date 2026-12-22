@@ -50,7 +50,7 @@ class StartupTests(unittest.TestCase):
         page.button(key="generate").click().run()
         self.assertFalse(page.exception)
         self.assertEqual(len(page.get("download_button")), 2)
-        self.assertIn("₹50,000", page.text[1].value)
+        self.assertIn("₹50,000", " ".join(el.proto.body for el in page.get("html")))
 
     @patch.dict(os.environ, {"GROQ_API_KEY": "test", "TAVILY_API_KEY": "", "DATABASE_URL": ""})
     @patch("main.ChatGroq")
@@ -76,7 +76,7 @@ class StartupTests(unittest.TestCase):
             self.assertEqual(page.text_area[0].value, "")
             page.sidebar.button[0].click().run()
         page.button(key="history_2").click().run()
-        self.assertIn("Paris", page.text[1].value)
+        self.assertIn("Paris", " ".join(el.proto.body for el in page.get("html")))
         model.invoke.return_value = AIMessage(content="₹35,000")
         model.with_structured_output.return_value.invoke.return_value = main.Trip(destination="Paris", days=3)
         page.text_area[0].input("Make it cheaper")

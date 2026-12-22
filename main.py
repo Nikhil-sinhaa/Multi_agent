@@ -80,15 +80,25 @@ Label every unsourced price as an estimate. Never invent flight numbers, times o
 availability. Flag missing or irrelevant data. Current flight status cannot confirm
 future schedules or fares. Group nearby sights and allow travel time. State assumptions.
 If the budget is insufficient, explain and give the cheapest realistic alternative.
-Write concise Markdown in the user's language with these sections:
-1. **Trip summary** including destination, dates, travellers and budget.
-2. **Flights** with route advice and estimated fares where possible.
-3. **Where to stay** with up to three sourced options, area, nightly price, fit and link.
-4. **Day-by-day plan** covering morning, afternoon, evening and approximate costs.
-5. **Budget table** for flights, hotel, food, transport, activities, total and amount left.
-Use one currency, account for all travellers and nights, and verify the arithmetic.
-6. **Tips** on visas, weather, local transport and early reservations.
-7. **Check before booking** listing uncertainties, estimates and items to verify."""
+Write a concise Markdown guide in the user's language. Start with one sentence about
+the trip's pace and any necessary assumptions. Skip greetings and missing-field lists.
+Use exactly these level-two headings, in order, and no horizontal rules:
+## Itinerary
+Use one level-three heading per day, like "### Day 1 — Arrive in Paris".
+Under each day write short separate paragraphs starting **Morning**, **Afternoon**,
+**Evening** and **Estimated spend**. Separate paragraphs with blank lines. Include
+one specific place or practical action per time slot. Keep each day under 75 words.
+## Travel & stay
+Give concise route advice and estimated fares. Then give up to three sourced stays,
+each under a level-three heading with area, nightly price, fit and a short named link.
+## Budget
+Use a two-column Markdown table only here. Include flights, hotel, food, transport,
+activities, total and amount left if known. Count a return fare once, include all
+travellers and nights, use one currency and verify the arithmetic.
+## Tips
+Use short bullets for public transport, packing, reservations and checks before
+booking. Do not infer citizenship or travel season. Mark uncertainties succinctly.
+Never use HTML, bare URLs, emoji, nested tables or tables outside Budget."""
 
 
 def chat_model(temperature):

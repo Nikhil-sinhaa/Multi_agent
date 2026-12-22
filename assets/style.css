@@ -8,7 +8,7 @@
 .hero h1 {font:normal clamp(38px,4.2vw,62px)/1.1 Georgia,serif;letter-spacing:-.05em;padding:12px 0;color:#123e36}
 .hero small,.kicker {color:#256858;letter-spacing:.15em;font-weight:700;font-size:12px;text-transform:uppercase}
 .hero div {font-size:17px;max-width:44%;line-height:1.5}
-.st-key-composer,.st-key-result {background:white;border:1px solid #dfe6df;border-radius:18px;padding:24px;box-shadow:0 6px 18px #18352906}
+.st-key-composer {background:white;border:1px solid #dfe6df;border-radius:18px;padding:24px;box-shadow:0 6px 18px #18352906}
 .stTextArea [data-baseweb="textarea"] {background:#fafbf8;border-color:#bdcdc5}
 .stTextArea textarea {font-size:16px}
 .stButton button {min-height:44px;font-weight:600}
@@ -31,7 +31,7 @@
 .hero {padding:22px 16px;background-size:100% 100%,160% 100%;background-position:center,85% center;background-image:linear-gradient(90deg,#f9efd7 4%,#f9efd7ed 38%,transparent 86%),url(VALLEY)}
 .hero h1 {font-size:34px;max-width:64%}
 .hero div {max-width:62%;font-size:14px}
-.st-key-composer,.st-key-result {padding:16px}
+.st-key-composer {padding:16px}
 .st-key-examples button {min-height:96px;padding:10px;background-size:auto 80%}
 .st-key-examples button p {font-size:18px}
 .st-key-examples [data-testid="stHorizontalBlock"] {gap:10px}
@@ -41,3 +41,38 @@
 .st-key-examples button p {text-align:left}
 .st-key-examples h2,.st-key-result h2 {margin:0}
 .brand:before {content:"";width:34px;height:34px;border-radius:50%;background:#126454 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23fff9da' d='M31 8 24 24 16 16Z'/%3E%3Cpath fill='%23ffb673' d='M9 32 16 16 24 24Z'/%3E%3C/svg%3E")}
+.trip-cover {padding-block:26px;background-size:100% auto}
+.trip-cover h1 {padding:6px 0;max-width:55%;overflow-wrap:anywhere}
+.trip-cover div {max-width:52%;font-weight:600}
+.st-key-actions {gap:10px}
+.st-key-actions button {min-height:42px}
+.st-key-result [role=tablist] {gap:28px}
+.st-key-result [role=tab] p {font-size:16px;font-weight:600}
+.st-key-result [role=tabpanel] {padding-top:20px}
+.st-key-result [role=tabpanel] h3 {font:600 21px/1.3 sans-serif;margin:8px 0}
+.st-key-result [class*="st-key-stop_"] {padding:22px 26px;background:white;border:1px solid #dfe6df;border-radius:18px;gap:0;box-shadow:0 4px 12px #18352905}
+.day-title {display:flex;align-items:center;gap:14px;font:normal 26px/1.2 Georgia,serif;color:#123e36;letter-spacing:-.5px;padding-bottom:14px;border-bottom:1px solid #e8ece6}
+.day-title span {flex:none;background:#e1f2e9;color:#106453;padding:7px 11px;border-radius:8px;font:700 12px sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.st-key-result [class*="st-key-stop_"] p {margin:12px 0 0}
+.st-key-result [class*="st-key-stop_"] p:has(>strong:first-child) {padding-left:148px}
+.st-key-result [class*="st-key-stop_"] p>strong:first-child {float:left;margin-left:-148px;color:#246657;font-size:15px;max-width:140px}
+.st-key-result table {width:100%;background:white}
+.st-key-result table th {background:#e1f2e9}
+.st-key-result table td,.st-key-result table th {padding:12px;border:1px solid #dfe6df}
+@media(max-width:700px){
+.trip-cover {padding-block:20px;background-size:100% 100%,160% 100%}
+.st-key-result [role=tablist] {gap:16px}
+.st-key-result [role=tab] p {font-size:14px}
+.st-key-result [class*="st-key-stop_"] {padding:16px}
+.st-key-result [class*="st-key-stop_"] p:has(>strong:first-child) {padding:0}
+.st-key-result [class*="st-key-stop_"] p>strong:first-child {float:none;margin:0;display:block}
+.day-title {font-size:22px}
+.st-key-actions button {padding-inline:8px}
+.st-key-actions button p {font-size:14px}
+}
+.st-key-sources ul {list-style:none;padding:0;margin:0 0 24px}
+.st-key-sources ul li {margin:0;padding:0;border-bottom:1px solid #dfe6df}
+.st-key-sources ul li p {margin:0}
+.st-key-sources ul li a {display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 4px;text-decoration:none;color:#106453;overflow-wrap:anywhere}
+.st-key-sources ul li a:hover {text-decoration:underline}
+.st-key-sources ul li a:after {content:"↗";font-size:18px}
